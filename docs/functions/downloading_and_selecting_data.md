@@ -18,6 +18,7 @@ Parameters:
 * `newline_replacement`: character to replace embedded newlines with in plain-text output (default: space)
 * `split`: which dataset split to use (default: `train`)
 * `limit`: maximum number of pairs to write (default: all)
+* `slice`: optional dictionary with `start`, `stop`, and `step` keys for selecting a slice of the input pairs before preprocessing and filtering
 * `preprocessors`: an optional list of preprocessor configurations (same format as the `preprocess` step) to apply before filtering and writing
 * `filters`: an optional list of filter configurations (same format as the `filter` step) to apply before writing — avoids a separate `filter` step after reading
 * `filterfalse`: if `true` and `filters` is set, write only pairs that are *rejected* by the filters (default: `false`)
@@ -38,6 +39,11 @@ Source and target are in different dataset configs, aligned by a
 common identifier. The `id_field` parameter specifies which field
 holds the shared identifier. Both configs are read in sorted order
 and merged by this ID in a memory-efficient streaming fashion.
+
+The optional `slice` parameter selects a slice of the input pairs
+before preprocessing and filtering. It is a dictionary with `start`,
+`stop`, and `step` keys, following Python slice semantics (defaults:
+start 0, stop all, step 1).
 
 Requires the `huggingface` extra:
 ```
@@ -127,10 +133,16 @@ Parameters:
 * `suppress_prompts`: `false` (default) prompts user to confirm before download, `true` to download without prompting
 * `doc_level`: request document-level data from OPUS
 * `limit`: maximum number of pairs to write (default: all)
+* `slice`: optional dictionary with `start`, `stop`, and `step` keys for selecting a slice of the input pairs before preprocessing and filtering
 * `preprocessors`: an optional list of preprocessor configurations (same format as the `preprocess` step) to apply before filtering and writing
 * `filters`: an optional list of filter configurations (same format as the `filter` step) to apply before writing — avoids a separate `filter` step after reading
 * `filterfalse`: if `true` and `filters` is set, write only pairs that are *rejected* by the filters (default: `false`)
 * `score_output`: optional JSON Lines file for writing the filter scores of the written pairs (requires `filters`)
+
+The optional `slice` parameter selects a slice of the input pairs
+before preprocessing and filtering. It is a dictionary with `start`,
+`stop`, and `step` keys, following Python slice semantics (defaults:
+start 0, stop all, step 1).
 
 The `moses` preprocessing type (available with `OpusTools` version
 1.6.2 and above) is recommended for those corpora for which it

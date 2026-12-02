@@ -347,10 +347,11 @@ class OpusFilter:
         self._check_extra_parameters(
             {'src_output', 'tgt_output', 'suppress_prompts', 'release', 'corpus_name',
              'source_language', 'target_language', 'preprocessing', 'preprocessors',
-             'filters', 'filterfalse', 'doc_level', 'limit', 'score_output',
+             'filters', 'filterfalse', 'doc_level', 'limit', 'slice', 'score_output',
              'synthetic'}, parameters)
         src_out = os.path.join(self.output_dir, parameters['src_output'])
         tgt_out = os.path.join(self.output_dir, parameters['tgt_output'])
+        dataslice = parameters.get('slice')
         filters = parameters.get('filters', [])
         preprocessors = parameters.get('preprocessors', [])
         score_out = self._get_score_output(parameters, self.output_dir, 'opus_read')
@@ -390,9 +391,9 @@ class OpusFilter:
             reader_kwargs['synthetic'] = True
         opus_reader = OpusRead(**reader_kwargs)
         try:
-            if filters or preprocessors:
+            if dataslice or filters or preprocessors:
                 from .pipeline import PreprocessorPipeline
-                pair_gen = opus_reader.yieldPairs()
+                pair_gen = self._slice_pairs(opus_reader.yieldPairs(), dataslice)
                 if preprocessors:
                     preprocess_pipe = PreprocessorPipeline.from_config(
                         preprocessors, workdir=self.output_dir)
@@ -447,7 +448,8 @@ class OpusFilter:
             {'dataset', 'config', 'src_config', 'tgt_config', 'id_field',
              'split', 'src_field', 'tgt_field', 'src_lang', 'tgt_lang',
              'src_output', 'tgt_output', 'limit', 'newline_replacement',
-             'preprocessors', 'filters', 'filterfalse', 'score_output'},
+             'preprocessors', 'filters', 'filterfalse', 'slice',
+             'score_output'},
             parameters)
         src_out = os.path.join(self.output_dir, parameters['src_output'])
         tgt_out = os.path.join(self.output_dir, parameters['tgt_output'])
@@ -486,8 +488,9 @@ class OpusFilter:
                 self.it = iter(it)
                 self.count = 0
             def __next__(self):
+                item = next(self.it)
                 self.count += 1
-                return next(self.it)
+                return item
             def __iter__(self):
                 return self
 
@@ -515,34 +518,28 @@ class OpusFilter:
                 parameters['dataset'], parameters.get('config'),
                 src_field, tgt_field, src_lang, tgt_lang,
                 split, newline_replacement)
-        filters = parameters.get('filters', [])
+        pair_gen = OpusFilter._slice_pairs(raw_gen, parameters.get('slice'))
         preprocessors = parameters.get('preprocessors', [])
-        if filters:
-            counter = _IterCount(raw_gen)
-            pair_gen = counter
-        else:
-            counter = None
-            pair_gen = raw_gen
         if preprocessors:
             from .pipeline import PreprocessorPipeline
             preprocess_pipe = PreprocessorPipeline.from_config(
                 preprocessors, workdir=output_dir)
             pair_gen = preprocess_pipe.process(pair_gen)
+        filters = parameters.get('filters', [])
         if filters:
+            counter = _IterCount(pair_gen)
             pair_gen = OpusFilter._apply_filters(
-                pair_gen, filters, output_dir,
+                counter, filters, output_dir,
                 filterfalse=parameters.get('filterfalse', False),
                 with_scores=bool(score_out))
+        else:
+            counter = None
         written = OpusFilter._write_pairs(
             pair_gen, [src_out, tgt_out], score_output=score_out, limit=limit)
         if counter is not None:
-            if preprocessors:
-                logger.info("hf_read: %d read, %d written",
-                            counter.count, written)
-            else:
-                pct = (1 - written / counter.count) * 100 if counter.count else 0
-                logger.info("hf_read: %d read, %d written (%.1f%% rejected)",
-                            counter.count, written, pct)
+            pct = (1 - written / counter.count) * 100 if counter.count else 0
+            logger.info("hf_read: %d pairs processed, %d written (%.1f%% rejected)",
+                        counter.count, written, pct)
         else:
             logger.info("hf_read: %d pairs written", written)
         os._exit(0)
@@ -664,6 +661,15 @@ class OpusFilter:
         """Return True if all existing output files can be skipped"""
         return not overwrite and all(
             os.path.isfile(fname) for fname in outfiles if fname is not None)
+
+    @staticmethod
+    def _slice_pairs(pairs, dataslice):
+        """Yield a slice of an iterable defined by start, stop, and step"""
+        if not dataslice:
+            return pairs
+        return itertools.islice(
+            pairs, dataslice.get('start', 0), dataslice.get('stop'),
+            dataslice.get('step', 1))
 
     @staticmethod
     def _apply_filters(pairs, filters, workdir, filterfalse=False,
@@ -1112,13 +1118,10 @@ class OpusFilter:
         if not overwrite and all(os.path.isfile(outfile) for outfile in outfiles):
             logger.info("Output files exists, skipping step")
             return
-        start = parameters.get('start', 0)
-        stop = parameters.get('stop')
-        step = parameters.get('step', 1)
         for infile, outfile in zip(infiles, outfiles):
             logger.info("Processing file %s", infile)
             with text_file_open(infile, 'r') as inf, text_file_open(outfile, 'w') as outf:
-                for line in tqdm(itertools.islice(inf, start, stop, step)):
+                for line in tqdm(self._slice_pairs(inf, parameters)):
                     outf.write(line)
 
     def head(self, parameters, overwrite=False):

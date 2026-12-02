@@ -566,6 +566,24 @@ class TestOpusReadWithFilters(unittest.TestCase):
                 with open(os.path.join(tempdir, 'out.tgt')) as f:
                     self.assertEqual(f.read(), 'Hei\nHei maailma\n')
 
+    def test_with_slice(self):
+        with tempfile.TemporaryDirectory() as tempdir:
+            opusfilter = OpusFilter(
+                {'common': {'output_directory': tempdir}, 'steps': []})
+            with mock.patch('opustools.OpusRead', FakeOpusRead):
+                parameters = {
+                    'corpus_name': 'test', 'source_language': 'en', 'target_language': 'sv',
+                    'release': 'latest', 'preprocessing': 'xml',
+                    'src_output': 'out.src', 'tgt_output': 'out.tgt',
+                    'suppress_prompts': True,
+                    'slice': {'start': 1, 'stop': 4, 'step': 2},
+                }
+                opusfilter.read_from_opus(parameters)
+                with open(os.path.join(tempdir, 'out.src')) as f:
+                    self.assertEqual(f.read(), 'Hello world\nShort\n')
+                with open(os.path.join(tempdir, 'out.tgt')) as f:
+                    self.assertEqual(f.read(), 'Hei maailma\nLyhyt\n')
+
     def test_with_limit_and_filters(self):
         with tempfile.TemporaryDirectory() as tempdir:
             opusfilter = OpusFilter(
@@ -1880,6 +1898,80 @@ class TestHFRead(unittest.TestCase):
             self.assertEqual(f.read(), 'Source 0\nSource 1\nSource 2\n')
         with open(os.path.join(self.tempdir, 'sents.tgt')) as f:
             self.assertEqual(f.read(), 'Target 0\nTarget 1\nTarget 2\n')
+
+    def test_read_slice(self):
+        self.mock_load.return_value = [
+            {'src': f'Source {i}', 'tgt': f'Target {i}'} for i in range(10)
+        ]
+        parameters = {
+            'dataset': 'test-dataset',
+            'src_output': 'sents.src',
+            'tgt_output': 'sents.tgt',
+            'slice': {'start': 2, 'stop': 8, 'step': 2},
+        }
+        self.opus_filter.read_from_hf(parameters)
+        with open(os.path.join(self.tempdir, 'sents.src')) as f:
+            self.assertEqual(f.read(), 'Source 2\nSource 4\nSource 6\n')
+        with open(os.path.join(self.tempdir, 'sents.tgt')) as f:
+            self.assertEqual(f.read(), 'Target 2\nTarget 4\nTarget 6\n')
+
+    def test_read_slice_with_limit(self):
+        self.mock_load.return_value = [
+            {'src': f'Source {i}', 'tgt': f'Target {i}'} for i in range(10)
+        ]
+        parameters = {
+            'dataset': 'test-dataset',
+            'src_output': 'sents.src',
+            'tgt_output': 'sents.tgt',
+            'slice': {'start': 1, 'stop': 6, 'step': 2},
+            'limit': 2,
+        }
+        self.opus_filter.read_from_hf(parameters)
+        with open(os.path.join(self.tempdir, 'sents.src')) as f:
+            self.assertEqual(f.read(), 'Source 1\nSource 3\n')
+        with open(os.path.join(self.tempdir, 'sents.tgt')) as f:
+            self.assertEqual(f.read(), 'Target 1\nTarget 3\n')
+
+    def test_read_slice_before_filters(self):
+        self.mock_load.return_value = [
+            {'src': 'Hi', 'tgt': 'Hei'},
+            {'src': 'Hello world', 'tgt': 'Hei maailma'},
+            {'src': 'A', 'tgt': 'B'},
+            {'src': 'Short', 'tgt': 'Lyhyt'},
+        ]
+        parameters = {
+            'dataset': 'test-dataset',
+            'src_output': 'sents.src',
+            'tgt_output': 'sents.tgt',
+            'slice': {'start': 1, 'stop': 4},
+            'filters': [{'LengthFilter': {
+                'min_length': 3, 'max_length': 100, 'unit': 'char'}}],
+        }
+        self.opus_filter.read_from_hf(parameters)
+        with open(os.path.join(self.tempdir, 'sents.src')) as f:
+            self.assertEqual(f.read(), 'Hello world\nShort\n')
+        with open(os.path.join(self.tempdir, 'sents.tgt')) as f:
+            self.assertEqual(f.read(), 'Hei maailma\nLyhyt\n')
+
+    def test_read_preprocessors_and_filters_logs_rejection_rate(self):
+        self.mock_load.return_value = [
+            {'src': 'Hello world', 'tgt': 'Hei maailma'},
+            {'src': 'Hi', 'tgt': 'Hei'},
+        ]
+        parameters = {
+            'dataset': 'test-dataset',
+            'src_output': 'sents.src',
+            'tgt_output': 'sents.tgt',
+            'preprocessors': [
+                {'RegExpSub': {'patterns': [[r'Hello', 'HELLO', 0, []]]}},
+            ],
+            'filters': [{'LengthFilter': {
+                'min_length': 3, 'max_length': 100, 'unit': 'char'}}],
+        }
+        with self.assertLogs('opusfilter.opusfilter', level='INFO') as logs:
+            self.opus_filter.read_from_hf(parameters)
+        self.assertTrue(any(
+            '50.0% rejected' in message for message in logs.output))
 
     def test_read_overwrite(self):
         self.mock_load.return_value = [

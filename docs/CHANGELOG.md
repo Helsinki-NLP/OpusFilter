@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - inline preprocessing for `hf_read` and `opus_read`
 - `doc_level` and `limit` options for `opus_read`
 - `synthetic` option for `opus_read`
+- `slice` option for `opus_read` and `hf_read`
 - `WDSFilter` based on Web Docs Scorer
 - `score_output` option for saving filter scores from `filter`, `opus_read`, and `hf_read`
 
