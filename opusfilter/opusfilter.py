@@ -347,12 +347,18 @@ class OpusFilter:
         self._check_extra_parameters(
             {'src_output', 'tgt_output', 'suppress_prompts', 'release', 'corpus_name',
              'source_language', 'target_language', 'preprocessing', 'preprocessors',
-             'filters', 'filterfalse', 'doc_level', 'limit', 'score_output'}, parameters)
+             'filters', 'filterfalse', 'doc_level', 'limit', 'score_output',
+             'synthetic'}, parameters)
         src_out = os.path.join(self.output_dir, parameters['src_output'])
         tgt_out = os.path.join(self.output_dir, parameters['tgt_output'])
         filters = parameters.get('filters', [])
         preprocessors = parameters.get('preprocessors', [])
         score_out = self._get_score_output(parameters, self.output_dir, 'opus_read')
+        synthetic = parameters.get('synthetic', False)
+        preprocessing = parameters.get('preprocessing', 'raw')
+        if synthetic and preprocessing not in ('xml', 'raw'):
+            raise ConfigurationError(
+                "synthetic opus_read supports only 'xml' and 'raw' preprocessing")
         if self._outputs_exist([src_out, tgt_out, score_out], overwrite):
             logger.info("Output files exists, skipping step")
             return
@@ -365,20 +371,24 @@ class OpusFilter:
                         parameters['corpus_name'])
             parameters['release'] = 'latest'
         limit = parameters.get('limit')
-        opus_reader = OpusRead(
-            directory=parameters['corpus_name'],
-            source=parameters['source_language'],
-            target=parameters['target_language'],
-            release=parameters['release'],
-            suppress_prompts=parameters['suppress_prompts'],
-            preprocess=parameters.get('preprocessing', 'raw'),
-            maximum=limit if limit is not None else -1,
+        reader_kwargs = {
+            'directory': parameters['corpus_name'],
+            'source': parameters['source_language'],
+            'target': parameters['target_language'],
+            'release': parameters['release'],
+            'suppress_prompts': parameters['suppress_prompts'],
+            'preprocess': preprocessing,
+            'maximum': limit if limit is not None else -1,
             # For printPairs: set write_mode based on the src suffix (expects tgt has the same)
-            write_mode='jsonl' if strip_compression_suffix(src_out).endswith('.jsonl') else 'moses',
-            write=None if (filters or preprocessors) else [src_out, tgt_out],
-            leave_non_alignments_out=True,
-            doc_level=parameters.get('doc_level', False),
-            download_dir=self.output_dir)
+            'write_mode': 'jsonl' if strip_compression_suffix(src_out).endswith('.jsonl') else 'moses',
+            'write': None if (filters or preprocessors) else [src_out, tgt_out],
+            'leave_non_alignments_out': True,
+            'doc_level': parameters.get('doc_level', False),
+            'download_dir': self.output_dir,
+        }
+        if synthetic:
+            reader_kwargs['synthetic'] = True
+        opus_reader = OpusRead(**reader_kwargs)
         try:
             if filters or preprocessors:
                 from .pipeline import PreprocessorPipeline

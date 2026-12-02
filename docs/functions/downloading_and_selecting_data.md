@@ -121,6 +121,7 @@ Parameters:
 * `target_language`: language code for the target language
 * `release`: version of the corpus in OPUS
 * `preprocessing`: `moses` or `raw` for untokenized and `xml` for tokenized segments
+* `synthetic`: if `true`, use the [synthetic corpus API](https://opus.nlpl.eu/synthetic-api) instead of the regular OPUS API (default: `false`)
 * `src_output`: output file for source language
 * `tgt_output`: output file for target language
 * `suppress_prompts`: `false` (default) prompts user to confirm before download, `true` to download without prompting
@@ -135,6 +136,13 @@ The `moses` preprocessing type (available with `OpusTools` version
 1.6.2 and above) is recommended for those corpora for which it
 exists. The output is equivalent to `raw`, but in some cases it can
 significantly reduce the amount of data downloaded in the process.
+
+With `synthetic: true`, `corpus_name` is a collection name in the
+synthetic corpus API, `release` is a synthetic version (`latest`
+resolves to the newest available version), and the language parameters
+correspond to the API's `src` and `tgt` filters. Only `xml` and `raw`
+preprocessing are supported in synthetic mode, which requires an
+OpusTools version with synthetic API support.
 
 JSONL output files (`.jsonl`, `.jsonl.gz` etc.) are recommmended for
 the output with `doc_level: true` - with JSON encoding the original

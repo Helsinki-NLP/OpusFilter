@@ -378,6 +378,39 @@ class TestOpusRead(unittest.TestCase):
                 self.assertEqual(len(doc1.split('\n')), len(doc2.split('\n')), "Number of lines in document differs")
 
 
+class TestOpusReadSynthetic(unittest.TestCase):
+
+    def _parameters(self, preprocessing='raw'):
+        return {
+            'corpus_name': 'Europarl',
+            'source_language': 'bg',
+            'target_language': 'mk',
+            'release': 'latest',
+            'preprocessing': preprocessing,
+            'src_output': 'out.src',
+            'tgt_output': 'out.tgt',
+            'suppress_prompts': True,
+            'synthetic': True,
+        }
+
+    def test_synthetic_passed_to_opus_read(self):
+        with tempfile.TemporaryDirectory() as tempdir:
+            opusfilter = OpusFilter(
+                {'common': {'output_directory': tempdir}, 'steps': []})
+            with mock.patch('opustools.OpusRead') as mock_reader:
+                opusfilter.read_from_opus(self._parameters())
+            mock_reader.assert_called_once()
+            self.assertTrue(mock_reader.call_args.kwargs['synthetic'])
+            self.assertEqual(mock_reader.call_args.kwargs['preprocess'], 'raw')
+
+    def test_synthetic_rejects_moses_preprocessing(self):
+        with tempfile.TemporaryDirectory() as tempdir:
+            opusfilter = OpusFilter(
+                {'common': {'output_directory': tempdir}, 'steps': []})
+            with self.assertRaises(ConfigurationError):
+                opusfilter.read_from_opus(self._parameters(preprocessing='moses'))
+
+
 class TestExtraKeyErrors(unittest.TestCase):
 
     def test_read_from_opus(self):
