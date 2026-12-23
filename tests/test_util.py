@@ -128,6 +128,29 @@ class TestGetInputsOutputs(unittest.TestCase):
         inputs = get_inputs(step)
         self.assertEqual(inputs, ['data.txt', 'single.arpa.gz'])
 
+    def test_get_inputs_does_not_modify_step(self):
+        step = {
+            'parameters': {'inputs': ['en.txt', 'fi.txt']},
+            'depends_on': ['model.pkl'],
+        }
+        expected = ['en.txt', 'fi.txt', 'model.pkl']
+        self.assertEqual(get_inputs(step), expected)
+        self.assertEqual(get_inputs(step), expected)
+        self.assertEqual(step['parameters']['inputs'], ['en.txt', 'fi.txt'])
+
+    def test_get_outputs_does_not_modify_step(self):
+        step = {
+            'type': 'filter',
+            'parameters': {
+                'outputs': ['clean.en', 'clean.fi'],
+                'score_output': 'scores.jsonl',
+            },
+        }
+        expected = ['clean.en', 'clean.fi', 'scores.jsonl']
+        self.assertEqual(get_outputs(step), expected)
+        self.assertEqual(get_outputs(step), expected)
+        self.assertEqual(step['parameters']['outputs'], ['clean.en', 'clean.fi'])
+
     def test_get_outputs_basic(self):
         step = {
             'parameters': {
