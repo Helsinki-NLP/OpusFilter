@@ -278,6 +278,13 @@ class TestRepetitionFilter(unittest.TestCase):
                 self.assertEqual(num, repetitions[idx])
                 self.assertEqual(pat, patterns[idx])
 
+    def test_max_length(self):
+        testfilter = RepetitionFilter(2, min_length=3, max_length=3)
+        self.assertEqual(testfilter.get_repetitions('abc abc abc'), (2, 'abc'))
+        self.assertEqual(testfilter.get_repetitions('abcd abcd abcd'), (0, None))
+        pairs = [('abc abc abc', 'clean'), ('abcd abcd abcd', 'clean')]
+        self.assertEqual(list(testfilter.filter(pairs)), [pairs[1]])
+
     def test_bilingual(self):
         segments_and_decisions = [
             (('abcd', 'abcd'), True),
