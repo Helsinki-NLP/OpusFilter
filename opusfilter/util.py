@@ -31,7 +31,7 @@ def get_inputs(step):
     depends_on field (for files required by the step but not in standard I/O).
     """
     params = step.get('parameters', {})
-    inputs = params.get('inputs', [])
+    inputs = list(params.get('inputs', []))
     if inputs and isinstance(inputs[0], list):
         inputs = [item for sublist in inputs for item in sublist]
     for single_input in ['input', 'src_input', 'tgt_input']:
@@ -67,6 +67,8 @@ def get_outputs(step):
     outputs = params.get('outputs', [])
     if isinstance(outputs, str):
         outputs = [outputs]
+    else:
+        outputs = list(outputs)
     for single_output in ['output', 'src_output', 'tgt_output']:
         if single_output in params:
             outputs.append(params[single_output])
