@@ -664,7 +664,7 @@ class RepetitionFilter(FilterABC):
 
     def _get_regexp(self):
         """Return compiled regexp for finding repetitions"""
-        rstring = f'(\\S.{{{self.min_length-1},{self.max_length}}}?)(?: *\\1){{{self.threshold},}}'
+        rstring = f'(\\S.{{{self.min_length-1},{self.max_length-1}}}?)(?: *\\1){{{self.threshold},}}'
         return regex.compile(rstring)
 
     def get_repetitions(self, segment):
